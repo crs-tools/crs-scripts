@@ -177,17 +177,19 @@ sub getOutro {
 }
 
 sub getCustomFile {
-	my ($self, $dir, $name, $suffix, $id) = @_;
+	my ($self, $dir, $name, $suffix, $ids) = @_;
 	$suffix = '' unless defined ($suffix);
 	return unless defined $dir;
-	
+	# $ids may be a single id or an arrayref of ids, tried in order
+	my @ids = grep { defined($_) && length($_) } (ref($ids) eq 'ARRAY' ? @$ids : ($ids));
+
 	# Test if the property points to a valid location
 	if (-e $dir) {
 	# Test if property points to a directory
 		if (-d $dir) {
 			# Test for file named id.suffix in this dir
-			if (defined($id) && -e "$dir/$id.$suffix") {
-				return "$dir/$id.$suffix";
+			foreach my $id (@ids) {
+				return "$dir/$id.$suffix" if -e "$dir/$id.$suffix";
 			}
 			# Test for file named name.suffix in this dir
 			if (-e "$dir/$name.$suffix") {
