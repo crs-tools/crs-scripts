@@ -27,7 +27,9 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	my $vid = $ticket->{fahrplan_id};
 	my $paths = CRS::Paths->new($props);
 	$vid = $props->{'Fahrplan.ID'} if ($vid < 1);
-	print "got ticket # $tid for event $vid\n";
+	my $vguid = $props->{'Fahrplan.GUID'};
+	my $vcode = $props->{'Fahrplan.Code'};
+	print "got ticket # $tid for event $vid $vcode $vguid\n";
 
 	my $replacement = $props->{'Record.SourceReplacement'};
 	my $isRepaired = 0;
@@ -44,11 +46,20 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 		$fuse = CRS::Fuse::TS->new($props);
 	}
 
+	# filename for intros
+	my $intronameproperty = $props->{'Processing.Path.Intros.Name'};
+	my $introname = $vid;
+	if (defined($intronameproperty) && length($intronameproperty)) {
+		my $mappedintroname = $props->{$intronameproperty};
+		$introname = $mappedintroname
+			if defined($mappedintroname) && length($mappedintroname);
+	}
+
 	my $intropath = my $orig_intropath = $props->{'Processing.File.Intro'};
-	$intropath //= $fuse->getIntro($preferredIntroSuffix, $vid);
+	$intropath //= $fuse->getIntro($preferredIntroSuffix, $introname);
 	$orig_intropath //= '';
 	my $outropath = my $orig_outropath = $props->{'Processing.File.Outro'};
-	$outropath //= $fuse->getOutro($preferredIntroSuffix, $vid);
+	$outropath //= $fuse->getOutro($preferredIntroSuffix, $introname);
 	$orig_outropath //= '';
 
 	my $introduration = 0;
