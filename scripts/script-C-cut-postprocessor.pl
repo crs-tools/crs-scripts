@@ -98,11 +98,11 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	my $outroconfigpath = $paths->getPath('Outro');
 	if (defined($outropath) && length($outropath)) {
 		if (! -f $outropath) {
-			$failreason = 'OUTRO MISSING!';
+			$failreason .= 'OUTRO MISSING! ';
 			$fail = 1;
 		}
 	} elsif (defined($outroconfigpath) && length($outroconfigpath)) {
-		$failreason = 'OUTRO MISSING!';
+		$failreason .= 'OUTRO MISSING! ';
 		$fail = 1;
 	} else {
 		undef $outropath;
@@ -123,7 +123,7 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	# check language(s)
 	my $languages = '';
 	if (!defined($props->{'Record.Language'}) or $props->{'Record.Language'} eq '') {
-		$failreason = 'NO LANGUAGE SET!';
+		$failreason .= 'NO LANGUAGE SET! ';
 		$fail = 1;
 	} else {
 		$languages = $props->{'Record.Language'};
