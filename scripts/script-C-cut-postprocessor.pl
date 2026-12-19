@@ -44,11 +44,20 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 		$fuse = CRS::Fuse::TS->new($props);
 	}
 
+	# filename for intros
+	my $intronameproperty = $props->{'Processing.Path.Intros.Name'};
+	my $introname = $vid;
+	if (defined($intronameproperty) && length($intronameproperty)) {
+		my $mappedintroname = $props->{$intronameproperty};
+		$introname = $mappedintroname
+			if defined($mappedintroname) && length($mappedintroname);
+	}
+
 	my $intropath = my $orig_intropath = $props->{'Processing.File.Intro'};
-	$intropath //= $fuse->getIntro($preferredIntroSuffix, $vid);
+	$intropath //= $fuse->getIntro($preferredIntroSuffix, $introname);
 	$orig_intropath //= '';
 	my $outropath = my $orig_outropath = $props->{'Processing.File.Outro'};
-	$outropath //= $fuse->getOutro($preferredIntroSuffix, $vid);
+	$outropath //= $fuse->getOutro($preferredIntroSuffix, $introname);
 	$orig_outropath //= '';
 
 	my $introduration = 0;
