@@ -27,7 +27,9 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	my $vid = $ticket->{fahrplan_id};
 	my $paths = CRS::Paths->new($props);
 	$vid = $props->{'Fahrplan.ID'} if ($vid < 1);
-	print "got ticket # $tid for event $vid\n";
+	my $vguid = $props->{'Fahrplan.GUID'};
+	my $vcode = $props->{'Fahrplan.Code'};
+	print "got ticket # $tid for event $vid $vcode $vguid\n";
 
 	my $replacement = $props->{'Record.SourceReplacement'};
 	my $isRepaired = 0;
