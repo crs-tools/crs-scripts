@@ -27,7 +27,9 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	my $vid = $ticket->{fahrplan_id};
 	my $paths = CRS::Paths->new($props);
 	$vid = $props->{'Fahrplan.ID'} if ($vid < 1);
-	print "got ticket # $tid for event $vid\n";
+	my $vguid = $props->{'Fahrplan.GUID'};
+	my $vcode = $props->{'Fahrplan.Code'};
+	print "got ticket # $tid for event $vid $vcode $vguid\n";
 
 	my $replacement = $props->{'Record.SourceReplacement'};
 	my $isRepaired = 0;
@@ -44,13 +46,6 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 		$fuse = CRS::Fuse::TS->new($props);
 	}
 
-	my $intropath = my $orig_intropath = $props->{'Processing.File.Intro'};
-	$intropath //= $fuse->getIntro($preferredIntroSuffix, $vid);
-	$orig_intropath //= '';
-	my $outropath = my $orig_outropath = $props->{'Processing.File.Outro'};
-	$outropath //= $fuse->getOutro($preferredIntroSuffix, $vid);
-	$orig_outropath //= '';
-
 	my $introduration = 0;
 	my $fail = 0;
 	my $cutmarksvalid = 0;
@@ -64,20 +59,30 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	} else {
 		$cutmarksvalid = 1;
 	}
+
+	# basenames to look for in the intro/outro search paths, most specific first:
+	# custom name (via Processing.Path.Intros.Name) or event ID, then event GUID
+	my $introname = $vid;
+	my $intronameproperty = $props->{'Processing.Path.Intros.Name'};
+	if (defined($intronameproperty) && length($intronameproperty)) {
+		my $mappedintroname = $props->{$intronameproperty};
+		$introname = $mappedintroname
+			if defined($mappedintroname) && length($mappedintroname);
+	}
+	my @mediaids = ($introname, $vguid);
+
 	# check intro, gather duration
+	# Processing.File.Intro wins; otherwise search Processing.Path.Intros
+	my $intropath = my $orig_intropath = $props->{'Processing.File.Intro'};
+	$intropath //= $fuse->getIntro($preferredIntroSuffix, \@mediaids);
+	$orig_intropath //= '';
+
 	my $introconfigpath = $paths->getPath('Intros');
-	if (defined($introconfigpath) && length $introconfigpath > 0) {
-		if (!defined($intropath) || !-f $intropath) {
-			$failreason .= 'INTRO MISSING!';
-			$fail = 1;
-		} else {
-			$introduration = CRS::Media::getDuration($intropath, 0);
-		}
-	} else {
-		# it might be that an Intro was defined globally via property without the search path scheme
-		if (defined($intropath) && length $intropath > 0 && -f $intropath) {
-			$introduration = CRS::Media::getDuration($intropath, 0);
-		}
+	if (defined($intropath) && length($intropath) && -f $intropath) {
+		$introduration = CRS::Media::getDuration($intropath, 0);
+	} elsif (defined($introconfigpath) && length($introconfigpath)) {
+		$failreason .= 'INTRO MISSING! ';
+		$fail = 1;
 	}
 	if ($introduration == 0) {
 		undef $intropath;
@@ -85,22 +90,22 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	}
 
 	# check outro
+	# Processing.File.Outro wins; otherwise search Processing.Path.Outro
+	my $outropath = my $orig_outropath = $props->{'Processing.File.Outro'};
+	$outropath //= $fuse->getOutro($preferredIntroSuffix, \@mediaids);
+	$orig_outropath //= '';
+
 	my $outroconfigpath = $paths->getPath('Outro');
-	if (defined($outroconfigpath) && length $outroconfigpath > 0) {
-		if (!defined($outropath) || !-f $outropath) {
-			$failreason = 'OUTRO MISSING!';
+	if (defined($outropath) && length($outropath)) {
+		if (! -f $outropath) {
+			$failreason .= 'OUTRO MISSING! ';
 			$fail = 1;
 		}
+	} elsif (defined($outroconfigpath) && length($outroconfigpath)) {
+		$failreason .= 'OUTRO MISSING! ';
+		$fail = 1;
 	} else {
-		# it might be that an Outro was defined globally via property without the search path scheme
-		if (defined($outropath) && length $outropath > 0) {
-			if (! -f $outropath) {
-				$failreason = 'OUTRO MISSING!';
-				$fail = 1;
-			}
-		} else {
-			undef $outropath;
-		}
+		undef $outropath;
 	}
 
 	my ($in, $out, $inseconds, $outseconds) = (0, undef, 0, undef);
@@ -118,7 +123,7 @@ if (!defined($ticket) || ref($ticket) eq 'boolean' || $ticket->{id} <= 0) {
 	# check language(s)
 	my $languages = '';
 	if (!defined($props->{'Record.Language'}) or $props->{'Record.Language'} eq '') {
-		$failreason = 'NO LANGUAGE SET!';
+		$failreason .= 'NO LANGUAGE SET! ';
 		$fail = 1;
 	} else {
 		$languages = $props->{'Record.Language'};
